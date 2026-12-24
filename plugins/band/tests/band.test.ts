@@ -173,13 +173,13 @@ test('by default the issue comes from a <n>- branch, with or without one prefix'
 test('the skills list holds only repo skills and named extras that are loaded', () => {
   const commands = [
     { name: 'shipit', description: '', source: 'user' as const },
-    { name: 'gh-go', description: '', source: 'user' as const },
+    { name: 'triage', description: '', source: 'user' as const },
     { name: 'pdf', description: '', source: 'plugin' as const, plugin: 'anthropic-skills' },
     { name: 'deep-research', description: '', source: 'plugin' as const, plugin: 'anthropic-skills' },
     { name: 'model', description: '', source: 'builtin' as const },
   ]
-  const got = skillsOf(commands, ['shipit', 'gh-go', 'not-loaded'], ['deep-research'])
-  expect(got.map(o => o.value)).toEqual(['deep-research', 'gh-go', 'shipit'])
+  const got = skillsOf(commands, ['shipit', 'triage', 'not-loaded'], ['deep-research'])
+  expect(got.map(o => o.value)).toEqual(['deep-research', 'shipit', 'triage'])
 })
 
 test('every skill of a named plugin is listed under its short name', () => {

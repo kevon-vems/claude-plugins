@@ -13,7 +13,7 @@
     {
       "name": "workflow",
       "source": "./plugins/workflow",
-      "description": "Shared skills: shipit, pr-review, triage, gh-go, create-ghi and more, tuned per repo by .claude/skill-settings.md."
+      "description": "Shared skills: shipit, pr-review, triage, create-ghi and more, tuned per repo by .claude/skill-settings.md."
     }
   ]
 }

@@ -19,7 +19,6 @@ export const DEFAULTS: BandConfig = {
     { label: 'Ship it', run: 'shipit' },
     { label: 'PR review', run: 'pr-review' },
     { label: 'Gutcheck', run: 'gutcheck' },
-    { label: 'GH-Go', run: 'gh-go' },
   ],
   issueBranch: /^(?:[^/]+\/)?(\d+)-/,
   branchPrefix: 'claude/',

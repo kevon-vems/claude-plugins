@@ -63,7 +63,7 @@ test('no file, or a file without a band section, keeps the defaults', () => {
 })
 
 test('a command button shows only when the command is loaded; until the list is read, all show', () => {
-  const all = [{ label: 'Go', say: 'go' }, { label: 'Ship it', run: 'shipit' }, { label: 'GH-Go', run: 'gh-go' }]
+  const all = [{ label: 'Go', say: 'go' }, { label: 'Ship it', run: 'shipit' }, { label: 'Triage', run: 'triage' }]
   expect(buttonsOf(all, new Set(['shipit'])).map(b => b.label)).toEqual(['Go', 'Ship it'])
   expect(buttonsOf(all, undefined)).toEqual(all)
 })
