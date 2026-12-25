@@ -4,8 +4,8 @@ Read by the band plugin. Every line is optional.
 
 - button: Go = say go
 - button: Ship it = /shipit
-- button: PR review = /pr-review
 - button: Gutcheck = /gutcheck
+- button: New GHI = /create-ghi
   - One line per button. `= /name` runs that command; `= say <text>` sends the text as you. A command button shows only when that command is loaded. The lines above are the defaults.
 - issue branch: claude/{issue}-
   - Where the issue number sits in a branch name; `{issue}` marks it. With no line, the band takes a number then a hyphen, after at most one prefix (`claude/123-x`, `123-x`).

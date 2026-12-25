@@ -1,16 +1,17 @@
 ---
 name: create-ghi
-description: File a bug report that someone can actually reproduce, by interviewing the reporter one question at a time instead of writing up their narrative. Use when anyone says something is broken and wants it filed, types /create-ghi, or asks for a GitHub issue about a defect. Feature requests do not need this.
+description: Interview someone until a GitHub issue is clear enough to pick up and work right away, then file it with no assignee and a severity graded from the repo's rules. Covers bugs AND feature requests. Use whenever ANYONE asks for a new GitHub issue, GHI, bug report or feature request, says something is broken and wants it filed, or types /create-ghi.
 ---
 
-# /create-ghi - turn "it doesn't work" into a reproduction
+# /create-ghi - an issue someone can pick up and work today
 
-Everything below is about **bugs**. A feature request needs none of it:
-file it with the `enhancement label` and move on.
-
+    /create-ghi
     /create-ghi the totals stopped calculating on the budget page
 
-## Step 0 - read the settings
+**The one test for everything below:** could someone who never spoke to
+this person start work from the issue alone, without asking a question?
+
+## Read the settings first
 
 Read `.claude/skill-settings.md` at the repo root
 (`git rev-parse --show-toplevel`): the `## Shared` section, then the
@@ -18,81 +19,65 @@ Read `.claude/skill-settings.md` at the repo root
 
 - A value there overrides the default named below.
 - A rule there is followed as if it were written in this skill.
-- No file, or no section: use the defaults below. Say ONCE, in one line,
-  that `.claude/skill-settings.md` can tune this skill and the template
-  is in the plugin's `templates/` folder. Never stop because the file is
+- No file, or no section: use the defaults. Say ONCE, in one line, that
+  `.claude/skill-settings.md` can tune this skill and the template is in
+  the plugin's `templates/` folder. Never stop because the file is
   missing.
 
 | Name | Where it comes from | Default |
 |---|---|---|
-| `<repo>` | `issue repo` in `## Create GHI` | Shared `repo`, else `gh repo view` |
+| `<repo>` | `issue repo` | Shared `repo`, else `gh repo view` |
 | `bug label` | `bug label` | `bug` |
 | `enhancement label` | `enhancement label` | `enhancement` |
+| `severity labels` | `severity labels` | none: skip the label, keep the section |
+| `severity rules` | `severity rules` | the short rules under "Grade it" |
+| `intended behavior` | `intended behavior` | none |
+| `idea place` | `idea place` | none: offer to keep the notes in chat |
+| `who is here` | `who is here` | `git config user.name` |
 | `environment fields` | `environment fields` | where it happened (app, area, account), browser or runner, build |
 
-A label that does not exist on `<repo>` (`gh label list`) is left off;
-say so in one line when filing.
+## 1. Greet them
 
-## The problem this exists to solve
+Find their first name with `who is here`. Never use the name on the
+Claude account, and never guess: with no name, leave it out.
 
-A typical bad issue is filed from a narrative: the page stopped working,
-the totals came out wrong. It has no steps, none of the values they
-typed, no expected-versus-actual, and a file path Claude inferred and
-presented as fact. Nobody can reproduce it, so nobody can fix it, test
-it, or verify it.
+**Nothing to go on yet** (no text after the command, and nothing in the
+session they clearly mean): say exactly one thing, then stop and wait.
 
-**The reporter did nothing wrong.** People report symptoms, because a
-symptom is what they experienced. Turning a symptom into a reproduction
-is this skill's job.
+> Hi Kevon, what is the issue you'd like to talk about?
 
-## Who has to use it
+**They already said it:** greet them by name in one line and go to step 2.
 
-**Anyone the settings file names: always.** For them a bug goes through
-this skill, never a write-up of what they said.
+The answer may be a pasted picture, a few words, or a long story. All
+three are fine.
 
-**Everyone else: when it helps.** A bug filed by hand is fine when it
-already carries a reproduction. Nothing enforces this - see "Why there
-is no hook" at the end.
+## 2. Ground yourself before you reply
 
-## The six answers
+- **Read the picture.** Pull off every value: page title, field labels,
+  amounts, dates, error text, the address bar.
+- **Find that exact area of the code and read it.** Learn what the
+  screen does today, what rules it follows, and what words the product
+  uses for things. Stay on that area; this is not a code review.
+- **Read the `intended behavior` pages** that cover the area. If one says
+  the product is meant to do this, tell them so plainly. Working as
+  intended is not a bug. If they want it to work differently, that is a
+  feature request.
+- **Search for a duplicate**, open issues and open pull requests both,
+  by the area and by the symptom. On a match, show it and offer to add
+  what is new as a comment there. File nothing.
 
-Nothing gets filed until each of these has a real answer or an explicit
-`Unknown - not captured`. **Steps and Actual cannot be waived**: a
-report missing either one does not get filed at all (see "When to stop
-and say so"); `Unknown - not captured` is for the other four.
+Talk to them in **plain words about what the screen does**. No file
+names, class names or code in chat unless they are clearly an engineer.
 
-| Section | What it needs |
-|---|---|
-| **Steps to reproduce** | Each click or command, in order. Area, page, tab, button |
-| **Values used** | The literal values that went in. Dates, amounts, hours, selections |
-| **Expected** | The number, message or screen that should have appeared |
-| **Actual** | What appeared instead, quoted |
-| **Environment** | The `environment fields` |
-| **When** | Date and time, and whether it still happens |
+## 3. Say it back, then ask
 
-The fields are evidence-shaped, not click-shaped, so they work for
-anyone: an engineer fills Steps with a setup recipe and a test name, and
-Values with the payload.
+Every turn of the interview has the same shape:
 
-## How to run it
+1. **What I understand so far**, in two to four short lines.
+2. **One question**, the one that matters most.
 
-### 1. Mine everything before asking anything
-
-Every question you can answer yourself is a question the reporter does
-not have to.
-
-- **Read the screenshot.** If they pasted an image, pull the values off
-  it: field labels, amounts, dates, the error text, the page title, even
-  the browser chrome. This is the single highest-value step.
-- **Read the log or the stack** they pasted the same way.
-- **Use what the session already knows** - the project they have been
-  discussing, the area they were in, today's date.
-
-### 2. Ask one question per `AskUserQuestion` call
-
-Not six questions in one call, and never a wall of prose.
-
-**Pre-fill from what you mined, and make confirming a tap:**
+Use `AskUserQuestion` for a question with likely answers, and pre-fill
+the options from what you read:
 
 > I see $1,000 in the salary field and 07/06/2026 as the start date.
 > Is that the line whose total came out wrong?
@@ -100,66 +85,158 @@ Not six questions in one call, and never a wall of prose.
 >   - Different line - let me tell you
 >   - Not sure
 
-Every option is a candidate answer, and free text is always available
-for the one they actually mean.
+- **Never ask what the code or the picture already answers.**
+- **Never fill a gap with a guess.** A value you read off a picture is a
+  guess until they say yes.
+- **"I don't know" is a real answer.** Try once more in a different way,
+  such as "walk me through what you clicked, starting from the home
+  page". Then write `Unknown - not captured` where that is allowed.
+- **More than one problem in the story?** Say so, list them, and finish
+  one before starting the next. One issue each.
+- **Bug or feature?** If it is not clear, ask. Never decide it for them.
 
-### 3. Confirm every inference, never file one
+Go around as many times as it takes.
 
-A value read off an image is a **guess until they say yes**. File what
-they confirmed. If they never confirm it, it does not go in the issue.
+### A bug needs
 
-### 4. Three things never go in
+| Section | What a real answer looks like |
+|---|---|
+| **Steps to reproduce** | Each click in order: area, page, tab, button |
+| **Values used** | The exact values typed or picked, never "some dates" |
+| **Expected** | The number, message or screen that should have appeared |
+| **Actual** | What appeared instead, quoted |
+| **Environment** | The `environment fields` |
+| **When** | Date and time, and whether it still happens |
 
-1. **A file path, class name, or suspected cause** in an issue someone
-   else reported. They cannot confirm it, so it lands as a fact nobody
-   checked and points triage at whatever you happened to grep. The
-   reporter owns the repro; whoever triages owns the code.
-2. **A paraphrased value.** "Some dates in July" is not a value. Their
-   number, verbatim, or ask again.
-3. **Prose covering a missing answer.** If they truly do not have it,
-   the section reads `Unknown - not captured`, so the gap is visible on
-   the issue instead of reading as complete.
+**Steps and Actual can never be unknown.** Without both there is nothing
+to file. Say so kindly, and ask them to grab a picture and the steps the
+next time it happens. The other four may read `Unknown - not captured`.
 
-### 5. Show it before you send it
+### A feature request needs
 
-Print the assembled body in chat and ask for one confirmation. This is
-the moment they catch a value you misread.
+A feature gets the **same interview**, not a shortcut. "Add a calendar
+view" cannot be built. Keep asking until it can.
 
-### 6. File it
+| Section | What a real answer looks like |
+|---|---|
+| **The problem** | What they are trying to do, and what they do today instead |
+| **Who it is for** | Which role, on which page, and how often |
+| **What it should do** | Every screen, field, button and rule: where it goes, what it shows, what happens on click |
+| **Out of scope** | What it will not do in this issue, agreed with them |
+| **Done when** | A short list someone can check by clicking |
 
-Run this in a bash shell (on Windows, Git Bash) - the heredoc is bash
-syntax and will not run in PowerShell:
+Then look for the holes a builder would hit, and ask about the ones that
+apply:
 
-    gh issue create --repo <repo> \
-      --label <bug label> --title "<symptom, where it happened>" \
-      --body-file - <<'EOF'
-    ## Steps to reproduce
-    ...
-    EOF
+- What does it show when there is nothing to show?
+- Who must **not** see it or use it?
+- What happens to the records that already exist?
+- What if two people do it at once, or someone enters something wrong?
+- Does it change an email, a report, an export or a total?
 
-Report the URL. Do not assign it, do not close it, and do not start
-fixing it in the same breath.
+Offer a recommendation with each question, based on how the product
+already does the same thing somewhere else. A choice an engineer would
+make is not their question: leave it to whoever builds it.
 
-## When to stop and say so
+## 4. Is it an issue, or still an idea?
 
-- **It is not a bug.** Works as designed, or they want something new ->
-  say so, and offer to file it as an enhancement instead.
-- **They cannot answer Steps or Actual.** Without one of those there is
-  no report at all, only a mood. Ask again, differently - "walk me
-  through what you clicked, starting from the home page" - and if it
-  still does not come, say plainly that it cannot be filed yet and
-  suggest they capture it next time it happens.
+**It is an idea only when a product decision is still open** that this
+person cannot make now: they are not sure they want it, they need to
+talk to somebody first, or they are asking "what if".
 
-## Why there is no hook
+An idea is **never** filed as an issue. Then, and only then:
 
-One was written, and it is worth knowing why it is gone rather than
-rebuilding it. A `PreToolUse` hook sees a string of shell text, so to
-tell a bug filing from a sentence about one it has to answer questions
-only a shell can: which `gh` token is a command, where an argument ends
-when the body contains quotes and backticks, which body belongs to which
-call. Round after round of review each closed one hole and opened its
-mirror image - a bypass traded for a refusal of somebody's commit
-message, over and over.
+1. Say so warmly: it is worth keeping, and it is not ready to build yet.
+2. Point them at the `idea place` with its link, ready to click.
+3. Give them a title and a short summary to paste, plus the questions
+   still open.
+4. Encourage them to keep that list current. It is where their ideas
+   stay safe until they are ready.
+5. Say you will turn it into an issue with them once those questions
+   have answers.
 
-The report quality never lived there. It lives in the interview above.
-Teach the person, do not guard the command.
+**A missing detail does not make it an idea.** A bug with no steps, or a
+feature they do want but have not described, stays in step 3.
+
+## 5. Grade it
+
+**You pick the severity, from the `severity rules`, after the facts are
+in.** Read that page every time. With no page set:
+
+1. Everyday use can expose data, or lose money or work.
+2. Something important is broken with no way around it, or goes wrong
+   and nobody is told.
+3. Really broken, but visible, and the job still gets done.
+4. Nothing is really broken: a workaround, wording, looks, nice to have.
+
+**Nobody changes it in chat.** Not the reporter, not their manager, not
+"just make it critical".
+
+- Tell them the level and the rule it matched, in one line.
+- They disagree: ask **what happens** that you have not heard yet. A new
+  fact means you grade again from the top. An opinion, a deadline or
+  strong feelings do not move it.
+- They still disagree: say the level stays, that a deadline or an unhappy
+  customer can go in the issue text, and move on. Never argue twice.
+
+## 6. Show it, then wait for a clear yes
+
+Show the **title, bug or feature, the severity with its reason, and the
+full text**. Then ask: "Is this right? Say **file the issue** and I'll
+file it."
+
+- Only a yes to **this draft** files it. "That's right" said earlier
+  about your understanding does not count.
+- They change something: show the new version and ask again.
+- When you add the section below, tell them in one plain line that the
+  issue also carries a technical note for the engineer.
+
+**Where to look** is the last section, and optional. It is what YOU found
+in the code: the files, and how it works today. It starts with this line:
+
+    Found by Claude while writing this issue. Not confirmed by the reporter.
+
+State what the code does. A suspected cause is written as "possible
+cause", never as fact.
+
+## 7. File it
+
+Write the body to a file with the **Write tool**, in the scratchpad or
+wherever the repo's settings say, using the section names above as `## `
+headings, plus:
+
+    ## Severity
+    sev-3 Medium: the save fails with an error, and a second try works.
+
+Then, in a separate call:
+
+    gh issue create --repo <repo> --title "<what is wrong or wanted, and where>" \
+      --label "<bug label or enhancement label>" --label "<severity label>" \
+      --body-file <the body file>
+
+- **Never an assignee.** Not even when they ask. Whoever picks it up
+  assigns it.
+- **Never a closing keyword**, and every Shared `posting rules` line
+  applies.
+- A label that does not exist on `<repo>` (`gh label list`) is left off;
+  say so in one line.
+- A picture they pasted belongs on the issue: use the `attach-image`
+  skill. When this machine cannot do that, say so in one line and make
+  sure every value in it is typed in the issue.
+- A guard refuses it: the reason names what is missing. Go back and ask
+  them for it. Never invent text to get past the guard.
+
+Read it back with `gh issue view <n> --repo <repo>`. Give them the link,
+and ask whether there is another one.
+
+Do not close it, and do not start fixing it.
+
+## When Claude is the reporter
+
+A session that found the problem itself, or another skill that files a
+batch, has nobody to interview. Skip the greeting and the questions.
+Everything else holds: the duplicate search, every section filled from
+evidence, the graded severity and no assignee.
+
+Work that is neither a bug nor a feature, such as a coverage gap or
+cleanup, uses `What was found`, `What to do`, `Done when` and `Severity`.

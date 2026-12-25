@@ -667,6 +667,8 @@ On a yes, write the body to the scratchpad with the **Write tool** (some shells 
       --title "Nits from PR #<n>: <PR title>" \
       --body-file <scratchpad>/nits-<n>.md
 
+When the repo sets `severity labels` in `## Create GHI`, add the one label the `severity rules` give it, and use the section names in the `create-ghi` skill's "When Claude is the reporter". Never an assignee.
+
 Read it back and put the URL in the report:
 
     gh issue view <new-number> --repo <repo> --json number,url,title

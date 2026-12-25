@@ -910,7 +910,6 @@ export const register: Register = on => {
             const button = <Button key={`b-${b.label}`} label={b.label} dimColor={held} onPress={() => void fire($, b)} />
             return held ? queued(key, button) : button
           })}
-          <Button key="b-skills" label="Manage skills" onPress={() => void openSkills($)} />
           {skills.length > 0 ? (
             <Box key="skills" marginLeft={2} columnGap={1} alignItems="center">
               <Select key="skills" label="Skills" options={skills} value={picked} onSelect={value => void update($, skillPick, () => value)} />

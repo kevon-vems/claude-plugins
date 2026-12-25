@@ -297,7 +297,8 @@ On **File it**:
   - **Not rebuilding**: each **Not yet** and **No** video, with its grade and reason, so the reader sees each one was weighed.
   - The work follows `<video process>`. With none set, the issue says so.
 - **Unassigned.** The user orders the queue and hands the work out.
-- **Unlabeled, with one exception:** an item that is a real product bug gets `--label <caught label>`, when one is set.
+- **Severity:** when the repo sets `severity labels` in `## Create GHI`, add the one label the `severity rules` give it, and use the section names in the `create-ghi` skill's "When Claude is the reporter".
+- **No other label, with one exception:** an item that is a real product bug gets `--label <caught label>`, when one is set.
   A coverage gap, a doc page or dead detector code is not one.
 - Never a closing keyword. Follow every Shared `posting rules` line.
 

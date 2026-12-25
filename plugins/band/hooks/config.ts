@@ -17,8 +17,8 @@ export const DEFAULTS: BandConfig = {
   buttons: [
     { label: 'Go', say: 'go' },
     { label: 'Ship it', run: 'shipit' },
-    { label: 'PR review', run: 'pr-review' },
     { label: 'Gutcheck', run: 'gutcheck' },
+    { label: 'New GHI', run: 'create-ghi' },
   ],
   issueBranch: /^(?:[^/]+\/)?(\d+)-/,
   branchPrefix: 'claude/',
