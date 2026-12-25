@@ -54,18 +54,12 @@ export function isClear(r: Report): boolean {
   return r.dirty.length === 0 && r.unpushed.length === 0 && r.threads.length === 0 && (!r.pr || r.pr.state !== 'OPEN')
 }
 
-export function ghiTitle(r: Report): string {
-  return r.pr ? `Leftovers from PR #${r.pr.number}: ${r.pr.title}` : `Leftovers from ${r.branch ?? r.place}`
+export function ghiArgs(r: Report): string | undefined {
+  if (!r.pr || r.threads.length === 0) return undefined
+  return `the open review threads on ${r.pr.url}, as one issue${r.issue ? `. Refs #${r.issue}` : ''}`
 }
 
-export function ghiBody(r: Report): string {
-  const lines = r.threads.map(t => `- \`${t.path}${t.line ? `:${t.line}` : ''}\` - ${t.text} ([thread](${t.url}))`)
-  const from = r.pr ? `From the open review threads on PR #${r.pr.number}` : 'From the open review threads'
-  const refs = r.issue ? `, refs #${r.issue}` : ''
-  return `${lines.join('\n')}\n\n${from}${refs}. Filed by /wrapup.\n`
-}
-
-export function issueNumberOf(url: string): number | undefined {
-  const m = /\/issues\/(\d+)\s*$/.exec(url.trim())
-  return m ? Number(m[1]) : undefined
+export function ghiCommand(names: string[]): string | undefined {
+  const plain = names.map(n => n.replace(/^\//, ''))
+  return plain.find(n => n === 'create-ghi') ?? plain.find(n => n.endsWith(':create-ghi'))
 }

@@ -6,7 +6,7 @@ import { DEFAULTS, MARKETPLACE, PLUGIN, SETTINGS_FILE, configOf } from './config
 import type { BandButton, BandConfig } from './config'
 import { UPDATE_DELAY_MS, due, ownPlugins } from './update'
 import { SKILLS_PANE, skillRows, splitSkill } from './skills'
-import { THREADS_QUERY, WRAPUP_PANE, commitsOf, dirtyOf, ghiBody, ghiTitle, isClear, issueNumberOf, repoOf, threadsOf } from './wrapup'
+import { THREADS_QUERY, WRAPUP_PANE, commitsOf, dirtyOf, ghiArgs, ghiCommand, isClear, repoOf, threadsOf } from './wrapup'
 import { HANDOFF_PANE, cleanHandoff, handoffPrompt, targetsOf } from './handoff'
 import { BEAT_MS, GONE_MS, PRUNE_MS, beatOf, fleetDir, fleetOf, nameOf, parseBeat, pushedSince, sharedWith } from './fleet'
 
@@ -505,23 +505,20 @@ async function gather($: EngineInterface): Promise<void> {
   }
 }
 
-async function fileGhi($: EngineInterface): Promise<void> {
+async function sendGhi($: EngineInterface): Promise<void> {
   const w = await read($, wrapup)
-  if (w?.status !== 'ready' || !w.asking || w.filing || w.filed || w.report.threads.length === 0) return
-  const r = w.report
-  await update($, wrapup, x => (x?.status === 'ready' ? { ...x, asking: false, filing: true } : x))
-  let filed: { url: string; number?: number } | undefined
+  if (w?.status !== 'ready' || w.sent) return
+  const args = ghiArgs(w.report)
+  if (!args) return
+  const mark = (sent: boolean) => update($, wrapup, x => (x?.status === 'ready' ? { ...x, sent } : x))
+  await mark(true)
   try {
-    const where = r.pr ? repoOf(r.pr.url) : undefined
-    const argv = ['gh', 'issue', 'create', ...(where ? ['--repo', `${where.owner}/${where.repo}`] : []), '--title', ghiTitle(r), '--body', ghiBody(r)]
-    const res = await $.process.run(argv, { cwd: await $.session.cwd(), timeoutMs: 30000 })
-    if (res.exitCode !== 0) throw new Error(res.stderr.trim() || `gh exited ${res.exitCode}`)
-    const url = res.stdout.trim().split('\n').pop() ?? ''
-    filed = { url, number: issueNumberOf(url) }
+    const command = ghiCommand((await $.command.list()).map(c => c.name))
+    if (!command) throw new Error('the create-ghi skill is not loaded')
+    await $.command.run({ command, args })
   } catch (err) {
-    $.ui.toast(`GHI not filed: ${String(err)}`)
-  } finally {
-    await update($, wrapup, x => (x?.status === 'ready' ? { ...x, filing: false, filed } : x))
+    await mark(false)
+    $.ui.toast(`GHI not started: ${String(err)}`)
   }
 }
 
@@ -776,21 +773,11 @@ export const register: Register = on => {
             {r.threads.map(t => <Text key={`t-${t.url}`}>{`  ${t.path}${t.line ? `:${t.line}` : ''}  ${t.text}`}</Text>)}
           </Box>
         ) : null}
-        {w.asking ? (
-          <Box flexDirection="column" borderStyle="round" paddingX={1}>
-            <Text bold>{`File this GHI? ${ghiTitle(r)}`}</Text>
-            <Text>{ghiBody(r)}</Text>
-            <Box columnGap={2}>
-              <Button key="wrapup-ghi-yes" label="File it" onPress={() => void fileGhi($)} />
-              <Button key="wrapup-ghi-no" label="Don't file" onPress={() => void update($, wrapup, x => (x?.status === 'ready' ? { ...x, asking: false } : x))} />
-            </Box>
-          </Box>
-        ) : null}
         <Box columnGap={2} alignItems="center" flexWrap="wrap">
-          {r.threads.length > 0 && !w.filed && !w.asking ? (
-            <Button key="wrapup-ghi" label={w.filing ? 'Filing...' : 'Draft a GHI for the open threads'} dimColor={w.filing} onPress={() => void update($, wrapup, x => (x?.status === 'ready' && !x.filing ? { ...x, asking: true } : x))} />
+          {r.pr && r.threads.length > 0 && !w.sent ? (
+            <Button key="wrapup-ghi" label="Start a GHI for the open threads" onPress={() => void sendGhi($)} />
           ) : null}
-          {w.filed ? <Text color="green">{`Filed ${w.filed.number ? `#${w.filed.number}` : w.filed.url}`}</Text> : null}
+          {w.sent ? <Text color="green">Sent to New GHI. Answer in the chat.</Text> : null}
           {recheck}
         </Box>
       </Box>

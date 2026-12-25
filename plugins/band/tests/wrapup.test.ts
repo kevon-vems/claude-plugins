@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code/testing'
-import { commitsOf, dirtyOf, firstLine, ghiBody, ghiTitle, isClear, issueNumberOf, repoOf, threadsOf } from '../hooks/wrapup.ts'
+import { commitsOf, dirtyOf, firstLine, ghiArgs, ghiCommand, isClear, repoOf, threadsOf } from '../hooks/wrapup.ts'
 import type { Report } from '../types'
 
 const report = (over: Partial<Report> = {}): Report => ({
@@ -31,51 +31,61 @@ test('only unresolved threads are kept', () => {
   expect(threadsOf(json)).toEqual([{ path: 'b.ts', line: undefined, text: 'still open', url: 'u2' }])
 })
 
-test('repo, issue number and clear state', () => {
+test('repo and clear state', () => {
   expect(repoOf('https://github.com/acme/app/pull/4818')).toEqual({ owner: 'acme', repo: 'app' })
-  expect(issueNumberOf('https://github.com/acme/app/issues/4820\n')).toBe(4820)
   expect(isClear(report())).toBe(true)
   expect(isClear(report({ pr: { number: 1, state: 'OPEN', title: 't', url: 'u' } }))).toBe(false)
   expect(isClear(report({ pr: { number: 1, state: 'MERGED', title: 't', url: 'u' } }))).toBe(true)
   expect(isClear(report({ dirty: ['a'] }))).toBe(false)
 })
 
-test('the GHI names each thread and never a closing keyword', () => {
-  const r = report({
-    pr: { number: 4819, state: 'OPEN', title: 'band: /wrapup', url: 'u' },
-    threads: [{ path: 'a.ts', line: 3, text: 'nit: rename', url: 'https://t/1' }],
-  })
-  expect(ghiTitle(r)).toBe('Leftovers from PR #4819: band: /wrapup')
-  const body = ghiBody(r)
-  expect(body).toContain('- `a.ts:3` - nit: rename ([thread](https://t/1))')
-  expect(body).toContain('refs #4740')
-  expect(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #\d/i.test(body)).toBe(false)
+test('the GHI request names the PR and the issue, and needs open threads', () => {
+  const pr = { number: 4819, state: 'OPEN', title: 'band: /wrapup', url: 'https://github.com/acme/app/pull/4819' }
+  const threads = [{ path: 'a.ts', line: 3, text: 'nit: rename', url: 'https://t/1' }]
+  expect(ghiArgs(report({ pr, threads }))).toBe('the open review threads on https://github.com/acme/app/pull/4819, as one issue. Refs #4740')
+  expect(ghiArgs(report({ pr, threads: [] }))).toBeUndefined()
+})
+
+test('the skill is found under its own name or its plugin name', () => {
+  expect(ghiCommand(['/shipit', '/workflow:create-ghi'])).toBe('workflow:create-ghi')
+  expect(ghiCommand(['workflow:create-ghi', 'create-ghi'])).toBe('create-ghi')
+  expect(ghiCommand(['shipit'])).toBeUndefined()
 })
 
 const PANE = { component: 'Pane', requestId: 'band-wrapup', props: { title: 'Wrap up', isFocused: false, bodyColumns: 120, placement: 'dock' } } as const
 
 type Run = { exitCode: number; stdout?: string; stderr?: string }
 
-function world(on: On, answers: (argv: string[]) => Run) {
+function world(on: On, answers: (argv: string[]) => Run, commands: string[] = []) {
   const runs: string[][] = []
+  const sent: string[] = []
+  const toasts: string[] = []
   on('session.id', () => ({ value: 'me' }) as never)
   on('session.cwd', () => ({ value: 'C:/repo/Worktrees/4740-wrapup' }) as never)
   on('session.start', (_$, e) => ({ cwd: (e as { cwd: string }).cwd }) as never)
   on('env.get', () => ({ value: undefined }) as never)
   on('command.register', () => ({ value: undefined }) as never)
-  on('command.list', () => ({ value: [] }) as never)
+  on('command.list', () => ({ value: commands.map(name => ({ name })) }) as never)
+  on('command.run', (_$, e) => {
+    const c = e as { command: string; args?: string }
+    sent.push(`${c.command} ${c.args ?? ''}`)
+    return { text: '' } as never
+  })
   on('fs.list', () => ({ value: [] }) as never)
   on('fs.write', () => ({ value: undefined }) as never)
   on('ui.open', () => ({ value: undefined }) as never)
   on('ui.log', () => ({ value: undefined }) as never)
-  on('ui.toast', () => ({ value: undefined }) as never)
+  on('ui.toast', (_$, e) => {
+    toasts.push(JSON.stringify(e))
+    return { value: undefined } as never
+  })
   on('process.run', (_$, e) => {
     const argv = [...(e as { argv: string[] }).argv]
     runs.push(argv)
     const a = answers(argv)
     return { value: { exitCode: a.exitCode, stdout: a.stdout ?? '', stderr: a.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } } as never
   })
-  return { runs }
+  return { runs, sent, toasts }
 }
 
 async function settle(clock: { advance: (ms: number) => Promise<void> }) {
@@ -100,9 +110,9 @@ function busy(argv: string[]): Run {
   return { exitCode: 1 }
 }
 
-test('/wrapup lists what is left, and files one GHI for the open threads', async ($, on) => {
+test('/wrapup lists what is left, and sends the open threads to the New GHI skill once', async ($, on) => {
   const clock = mock.clock(on)
-  const w = world(on, busy)
+  const w = world(on, busy, ['workflow:create-ghi'])
   await $.session.start({ cwd: 'C:/repo/Worktrees/4740-wrapup', surface: 'desktop' } as never)
   await settle(clock)
   await $.command.run({ command: 'wrapup', args: '' } as never)
@@ -114,21 +124,26 @@ test('/wrapup lists what is left, and files one GHI for the open threads', async
   expect(await ui.find({ type: 'Text', text: '  hooks/x.ts:7  nit: tidy this' })).toBeDefined()
   await ui.press({ key: 'wrapup-ghi' })
   await settle(clock)
-  expect(w.runs.filter(a => a[0] === 'gh' && a[1] === 'issue').length).toBe(0)
-  expect(await ui.find({ type: 'Text', text: 'File this GHI? Leftovers from PR #4819: band: /wrapup' })).toBeDefined()
-  await ui.press({ key: 'wrapup-ghi-no' })
+  expect(w.sent).toEqual(['workflow:create-ghi the open review threads on https://github.com/acme/app/pull/4819, as one issue. Refs #4740'])
+  expect(w.runs.filter(a => a[0] === 'gh' && a[1] === 'issue')).toEqual([])
+  expect(await ui.find({ key: 'wrapup-ghi' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('without the New GHI skill the button says so and files nothing', async ($, on) => {
+  const clock = mock.clock(on)
+  const w = world(on, busy)
+  await $.session.start({ cwd: 'C:/repo/Worktrees/4740-wrapup', surface: 'desktop' } as never)
   await settle(clock)
-  expect(await ui.find({ key: 'wrapup-ghi-yes' })).toBeUndefined()
-  expect(w.runs.filter(a => a[0] === 'gh' && a[1] === 'issue').length).toBe(0)
+  await $.command.run({ command: 'wrapup', args: '' } as never)
+  await settle(clock)
+  const ui = await $.ui.mount({ plugin: 'band', surface: 'desktop', ...PANE } as never)
   await ui.press({ key: 'wrapup-ghi' })
   await settle(clock)
-  await ui.press({ key: 'wrapup-ghi-yes' })
-  await settle(clock)
-  const create = w.runs.filter(a => a[0] === 'gh' && a[1] === 'issue')
-  expect(create.length).toBe(1)
-  expect(create[0]).toContain('acme/app')
-  expect(await ui.find({ type: 'Text', text: 'Filed #4820' })).toBeDefined()
-  expect(await ui.find({ key: 'wrapup-ghi' })).toBeUndefined()
+  expect(w.toasts.join()).toContain('create-ghi skill is not loaded')
+  expect(w.sent).toEqual([])
+  expect(w.runs.filter(a => a[0] === 'gh' && a[1] === 'issue')).toEqual([])
+  expect(await ui.find({ key: 'wrapup-ghi' })).toBeDefined()
   await ui.unmount()
 })
 

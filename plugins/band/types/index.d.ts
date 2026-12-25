@@ -52,7 +52,7 @@ export type Report = {
 
 export type Wrapup =
   | { status: 'reading' }
-  | { status: 'ready'; report: Report; asking?: boolean; filing?: boolean; filed?: { url: string; number?: number } }
+  | { status: 'ready'; report: Report; sent?: boolean }
   | { status: 'failed'; reason: string }
 
 export type SkillRow = { name: string; repo: boolean }
